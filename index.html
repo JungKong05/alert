@@ -41,7 +41,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .legend .ohlc b{font-weight:500;color:var(--ink)}
 #autobtn{position:absolute;right:8px;bottom:36px;z-index:4;min-width:36px;min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-weight:700;cursor:pointer}
 #autobtn.on{color:var(--acc);border-color:var(--acc)}
-#stat{position:absolute;right:80px;top:8px;z-index:3;font-size:12px;color:var(--muted);pointer-events:none}
+#stat{position:absolute;right:110px;top:8px;z-index:3;font-size:12px;color:var(--muted);pointer-events:none}
 #stat.ok::before{content:"● ";color:var(--up)}
 #pickbar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;display:none;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 14px;box-shadow:0 8px 24px #0008;white-space:nowrap}
 #pickbar.on{display:flex}
@@ -135,7 +135,7 @@ aside[hidden]{display:none}
 </div>
 <div id="toast" role="alert"><p id="tmsg"></p><button id="tok" type="button">확인</button></div>
 
-<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script src="https://unpkg.com/lightweight-charts@5.4.0/dist/lightweight-charts.standalone.production.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -150,7 +150,7 @@ const cmp=n=>Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits
 const REST='https://fapi.binance.com/fapi/v1', WSB='wss://fstream.binance.com', FH='https://finnhub.io/api/v1', TD='https://api.twelvedata.com';
 const UP='#26a69a', DN='#ef5350', ACC='#f08c00';
 const isUS=k=>k.startsWith('US:'), tk=k=>k.slice(3);
-const dec=p=>p>=10000?1:p>=1?2:p>=.01?4:6;
+const dec=p=>(p=Math.abs(p),p>=10000?1:p>=1||p===0?2:p>=.01?4:6);
 const fmt=p=>(+p).toLocaleString('en-US',{minimumFractionDigits:dec(p),maximumFractionDigits:dec(p)});
 const roundP=p=>+p.toFixed(dec(p));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -181,21 +181,29 @@ const chart=LW.createChart($('chart'),{
   handleScale:{pinch:true,mouseWheel:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:{time:true,price:true}},
   handleScroll:{horzTouchDrag:true,vertTouchDrag:true,pressedMouseMove:true,mouseWheel:true}
 });
-const candles=chart.addCandlestickSeries({upColor:UP,downColor:DN,borderVisible:false,wickUpColor:UP,wickDownColor:DN,priceFormat:{type:'custom',formatter:fmt,minMove:1e-6}});
-const vol=chart.addHistogramSeries({priceScaleId:'vol',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
+const candles=chart.addSeries(LW.CandlestickSeries,{upColor:UP,downColor:DN,borderVisible:false,wickUpColor:UP,wickDownColor:DN,priceFormat:{type:'custom',formatter:fmt,minMove:1e-6}});
+const vol=chart.addSeries(LW.HistogramSeries,{priceScaleId:'vol',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
 const lineOpt=(c,w=1)=>({color:c,lineWidth:w,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,priceFormat:{type:'custom',formatter:fmt,minMove:1e-6}});
-const S={ma20:chart.addLineSeries(lineOpt('#f5c542')),ma60:chart.addLineSeries(lineOpt('#4fa3ff')),ma120:chart.addLineSeries(lineOpt('#c77dff')),
-  bbu:chart.addLineSeries(lineOpt('#8d96a088')),bbm:chart.addLineSeries(lineOpt('#8d96a055')),bbl:chart.addLineSeries(lineOpt('#8d96a088')),
-  rsi:chart.addLineSeries({color:'#c77dff',lineWidth:1,priceScaleId:'rsi',priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false}),
-  oi:chart.addCandlestickSeries({priceScaleId:'oi',upColor:UP,downColor:DN,borderVisible:false,wickUpColor:UP,wickDownColor:DN,priceLineVisible:false,lastValueVisible:true,priceFormat:{type:'custom',formatter:cmp,minMove:1e-6}})};
-S.rsi.createPriceLine({price:70,color:'#ef535088',lineWidth:1,lineStyle:LW.LineStyle.Dashed,axisLabelVisible:false});
-S.rsi.createPriceLine({price:30,color:'#26a69a88',lineWidth:1,lineStyle:LW.LineStyle.Dashed,axisLabelVisible:false});
+const S={ma20:chart.addSeries(LW.LineSeries,lineOpt('#f5c542')),ma60:chart.addSeries(LW.LineSeries,lineOpt('#4fa3ff')),ma120:chart.addSeries(LW.LineSeries,lineOpt('#c77dff')),
+  bbu:chart.addSeries(LW.LineSeries,lineOpt('#8d96a088')),bbm:chart.addSeries(LW.LineSeries,lineOpt('#8d96a055')),bbl:chart.addSeries(LW.LineSeries,lineOpt('#8d96a088')),
+  rsi:null,oi:null};
+chart.applyOptions({layout:{panes:{separatorColor:'#252c36',enableResize:true}}});
+chart.priceScale('right').applyOptions({scaleMargins:{top:.08,bottom:.18}});
+chart.priceScale('vol').applyOptions({scaleMargins:{top:.82,bottom:0}});
+let paneKey='';
 function layout(){
-  const oiOn=ind.oi&&!isUS(cur),subs=[oiOn&&'oi',ind.rsi&&'rsi'].filter(Boolean),n=subs.length,h=.17;
-  chart.priceScale('right').applyOptions({scaleMargins:{top:.08,bottom:.17+n*h}});
-  chart.priceScale('vol').applyOptions({scaleMargins:{top:1-(n*h+.13),bottom:n*h}});
-  for(const id of['rsi','oi']){const i=subs.indexOf(id);
-    chart.priceScale(id).applyOptions(i<0?{visible:false}:{visible:true,borderColor:'#252c36',scaleMargins:{top:1-(i+1)*h+.02,bottom:i*h+.01}})}
+  const oiOn=!!(ind.oi&&!isUS(cur)),rOn=!!ind.rsi,key=oiOn+'|'+rOn;if(key===paneKey)return;paneKey=key;
+  for(const k of['oi','rsi'])if(S[k]){chart.removeSeries(S[k]);S[k]=null}
+  while(chart.panes().length>1)chart.removePane(chart.panes().length-1);
+  let i=1;
+  if(oiOn)S.oi=chart.addSeries(LW.CandlestickSeries,{upColor:UP,downColor:DN,borderVisible:false,wickUpColor:UP,wickDownColor:DN,priceLineVisible:false,lastValueVisible:true,priceFormat:{type:'custom',formatter:cmp,minMove:1e-6}},i++);
+  if(rOn){S.rsi=chart.addSeries(LW.LineSeries,{color:'#c77dff',lineWidth:1,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false},i++);
+    S.rsi.createPriceLine({price:70,color:'#ef535088',lineWidth:1,lineStyle:LW.LineStyle.Dashed,axisLabelVisible:true});
+    S.rsi.createPriceLine({price:30,color:'#26a69a88',lineWidth:1,lineStyle:LW.LineStyle.Dashed,axisLabelVisible:true})}
+  const ps=chart.panes();ps[0].setStretchFactor(3);for(let j=1;j<ps.length;j++)ps[j].setStretchFactor(1);
+  for(let j=1;j<ps.length;j++)ps[j].priceScale('right').applyOptions({borderColor:'#252c36',scaleMargins:{top:.1,bottom:.08}});
+  if(S.oi&&oiData.length)S.oi.setData(oiData);
+  drawInd(true);
 }
 let bars=[],lines=[];
 
@@ -211,13 +219,14 @@ function drawInd(force){
   const on=(k,d)=>S[k].setData(d);
   on('ma20',ind.ma20?sma(20):[]);on('ma60',ind.ma60?sma(60):[]);on('ma120',ind.ma120?sma(120):[]);
   if(ind.bb){const[u,m,l]=bb();on('bbu',u);on('bbm',m);on('bbl',l)}else{on('bbu',[]);on('bbm',[]);on('bbl',[])}
-  on('rsi',ind.rsi?rsi():[]);
+  if(S.rsi)S.rsi.setData(rsi());
 }
 
 // ---- open interest ----
 let oiData=[],oiId=0;
+const oiSet=d=>{if(S.oi)S.oi.setData(d)};
 async function loadOI(){
-  const id=++oiId,k=cur;oiData=[];S.oi.setData([]);
+  const id=++oiId,k=cur;oiData=[];oiSet([]);
   if(!ind.oi||isUS(k))return;
   try{
     const a=await(await fetch(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${k}&period=${OIP[tf]}&limit=500`)).json();
@@ -227,7 +236,7 @@ async function loadOI(){
       if(l&&l.time===t){l.close=v;l.high=Math.max(l.high,v);l.low=Math.min(l.low,v)}
       else{const op=prev??v;out.push({time:t,open:op,high:Math.max(op,v),low:Math.min(op,v),close:v})}
       prev=v}
-    oiData=out;S.oi.setData(oiData);legend();
+    oiData=out;oiSet(oiData);legend();
   }catch(e){}
 }
 async function liveOI(){
@@ -235,7 +244,7 @@ async function liveOI(){
   try{const o=await(await fetch(`${REST}/openInterest?symbol=${cur}`)).json();if(!o.openInterest)return;
     const sec=Math.max(TFSEC[tf],300),t=Math.floor(o.time/1000/sec)*sec+KST,l=oiData.at(-1),v=+o.openInterest;
     if(t<l.time)return;if(t===l.time){l.close=v;l.high=Math.max(l.high,v);l.low=Math.min(l.low,v)}else oiData.push({time:t,open:l.close,high:Math.max(l.close,v),low:Math.min(l.close,v),close:v});
-    S.oi.update(oiData.at(-1));legend()}catch(e){}
+    if(S.oi)S.oi.update(oiData.at(-1));legend()}catch(e){}
 }
 setInterval(liveOI,20000);
 
@@ -270,6 +279,17 @@ function drawLines(){
   lines.forEach(l=>candles.removePriceLine(l));lines=[];
   for(const a of alerts)if(!a.done&&a.sym===cur)lines.push(candles.createPriceLine({price:a.price,color:ACC,lineWidth:1,lineStyle:LW.LineStyle.Dashed,axisLabelVisible:true,title:'알림'}));
 }
+
+// ---- price scale: never below 0 ----
+let clampRaf=0,ptrDown=false;
+function clamp(){const ps=chart.priceScale('right'),o=ps.options(),r=ps.getVisibleRange&&ps.getVisibleRange();
+  if(!r||o.autoScale)return;const m=o.scaleMargins,k=m.bottom/Math.max(.05,1-m.top-m.bottom),bottom=r.from-(r.to-r.from)*k;
+  if(bottom<0&&r.to>0)ps.setVisibleRange({from:r.to*k/(1+k),to:r.to})}
+function clampLoop(){clamp();if(ptrDown)clampRaf=requestAnimationFrame(clampLoop)}
+$('chart').addEventListener('pointerdown',()=>{ptrDown=true;cancelAnimationFrame(clampRaf);clampRaf=requestAnimationFrame(clampLoop)},true);
+addEventListener('pointerup',()=>{ptrDown=false;setTimeout(clamp,30)},true);
+addEventListener('pointercancel',()=>{ptrDown=false;setTimeout(clamp,30)},true);
+$('chart').addEventListener('wheel',()=>setTimeout(clamp,30),{passive:true,capture:true});
 
 // ---- price scale auto ----
 function autoState(){$('autobtn').classList.toggle('on',chart.priceScale('right').options().autoScale)}
@@ -456,7 +476,7 @@ drawTop();layout();autoState();renderLists();legend();prices();usQuotes().then((
 <script>
 // 새 버전 자동 확인: 올라온 파일의 VER가 다르면 새로고침
 {
-const VER='20270102-9';
+const VER='20270102-12';
 async function checkVer(){
   try{
     const t=await(await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();
