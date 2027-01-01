@@ -26,6 +26,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .tf{display:flex;gap:2px}
 .tf button{min-height:36px;min-width:40px;padding:0 8px;border-radius:8px;border:0;background:none;color:var(--muted);cursor:pointer}
 .tf button[aria-pressed=true]{color:var(--acc);background:var(--panel)}
+#ind button[aria-pressed=true]{color:#c9a7ff}
 .icon{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
 .icon.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .body{flex:1;display:flex;min-height:0}
@@ -74,6 +75,7 @@ aside[hidden]{display:none}
   <div class="top">
     <div class="tabs" id="tabs" role="group" aria-label="종목"></div>
     <div class="tf" id="tf" role="group" aria-label="캔들 간격"></div>
+    <div class="tf" id="ind" role="group" aria-label="보조지표"></div>
     <button class="icon" id="snd" type="button" aria-pressed="false">소리 꺼짐</button>
     <button class="icon" id="panelbtn" type="button" aria-expanded="true">알림</button>
   </div>
@@ -97,7 +99,7 @@ aside[hidden]{display:none}
           <button class="btn main" type="submit">추가</button>
         </form>
         <div class="quick" id="quick"></div>
-        <p class="note">차트를 짧게 누르면 그 가격으로 알림을 걸 수 있어요. 꾹 누르면 십자선.</p>
+        <p class="note">차트를 꾹 누르면 십자선이 나오고, 손을 떼도 유지돼요. 아래 뜨는 "여기에 알림"으로 그 가격에 알림을 걸어요. 한 번 더 탭하면 십자선이 사라져요.</p>
       </div>
       <div class="sec">
         <h2>내 알림</h2>
@@ -108,13 +110,20 @@ aside[hidden]{display:none}
         <ul class="list" id="log"></ul>
       </div>
       <div class="sec">
+        <h2>나스닥 주식 연결</h2>
+        <p class="note" style="margin-top:0">AAPL, SOXX 같은 나스닥 종목은 무료 키 두 개가 필요해요. 둘 다 가입하면 바로 나와요. 키는 이 기기에만 저장돼요.</p>
+        <form class="row" id="fkf" style="margin-top:8px"><input id="fkey" placeholder="Finnhub 키 (실시간 가격)" aria-label="Finnhub 키" autocomplete="off"><button class="btn" type="submit">저장</button></form>
+        <form class="row" id="tdf" style="margin-top:6px"><input id="tdkey" placeholder="Twelve Data 키 (지난 차트)" aria-label="Twelve Data 키" autocomplete="off"><button class="btn" type="submit">저장</button></form>
+        <p class="note">finnhub.io · twelvedata.com 에서 무료 가입. 미국 장 시간(한국 밤 11:30~새벽 6시)에만 움직여요.</p>
+      </div>
+      <div class="sec">
         <h2>종목</h2>
         <form class="row" id="addf">
-          <input id="addsym" placeholder="예: TSLA, SUI, PEPE" aria-label="종목 추가" autocapitalize="characters">
+          <input id="addsym" placeholder="코인: SUI · 나스닥: US:NVDA" aria-label="종목 추가" autocapitalize="characters">
           <button class="btn" type="submit">추가</button>
         </form>
         <div class="row" style="margin-top:6px"><button class="btn" id="rm" type="button" style="flex:1">지금 종목 빼기</button></div>
-        <p class="note">바이낸스 USDT 무기한 선물 종목이면 뭐든 추가돼요. 화면이 켜져 있는 동안에만 알림이 울려요.</p>
+        <p class="note">그냥 치면 바이낸스 선물(.P), 앞에 US: 를 붙이면 나스닥 종목이 추가돼요. 화면이 켜져 있는 동안에만 알림이 울려요.</p>
       </div>
     </aside>
   </div>
@@ -126,25 +135,32 @@ aside[hidden]{display:none}
 {
 const $=i=>document.getElementById(i);
 const LW=window.LightweightCharts;
-const DEF=['BTCUSDT','ETHUSDT','SOLUSDT','NVDAUSDT','AAPLUSDT','SOXLUSDT','SOXSUSDT','SKHYNIXUSDT','SOXXUSDT','ANTUSDT'];
+const DEF=['BTCUSDT','ETHUSDT','SOLUSDT','US:AAPL','US:SOXX','NVDAUSDT','SOXLUSDT','SOXSUSDT','SKHYNIXUSDT','SOXXUSDT','ANTUSDT'];
 const TFS=['1m','5m','15m','1h','4h','1d'], KEY='pa-bnf-v1', KST=9*3600;
-const REST='https://fapi.binance.com/fapi/v1', WSB='wss://fstream.binance.com';
+const TFSEC={'1m':60,'5m':300,'15m':900,'1h':3600,'4h':14400,'1d':86400};
+const TDI={'1m':'1min','5m':'5min','15m':'15min','1h':'1h','4h':'4h','1d':'1day'};
+const INDS=[['ma20','MA20'],['ma60','MA60'],['ma120','MA120'],['bb','BB'],['rsi','RSI']];
+const REST='https://fapi.binance.com/fapi/v1', WSB='wss://fstream.binance.com', FH='https://finnhub.io/api/v1', TD='https://api.twelvedata.com';
 const UP='#26a69a', DN='#ef5350', ACC='#f08c00';
+const isUS=k=>k.startsWith('US:'), tk=k=>k.slice(3);
 const dec=p=>p>=10000?1:p>=1?2:p>=.01?4:6;
 const fmt=p=>(+p).toLocaleString('en-US',{minimumFractionDigits:dec(p),maximumFractionDigits:dec(p)});
 const roundP=p=>+p.toFixed(dec(p));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>parseFloat(String(v).replace(/[^\d.]/g,''));
-const label=k=>k.replace(/USDT$/,'');
+const label=k=>isUS(k)?tk(k):k.replace(/USDT$/,'')+'.P';
+const full=k=>isUS(k)?`${tk(k)} · 나스닥`:`${k}.P · 바이낸스 선물`;
 
 // ---- state ----
-let syms=[...DEF],cur='BTCUSDT',tf='15m',alerts=[],log=[],soundOn=false,actx=null,pick=null,panelOpen=innerWidth>820;
+let syms=[...DEF],cur='BTCUSDT',tf='15m',alerts=[],log=[],ind={ma20:true,ma60:true},soundOn=false,actx=null,pick=null,panelOpen=innerWidth>820;
+let fkey='',tdkey='';
+try{fkey=localStorage.getItem('pa-fkey')||'';tdkey=localStorage.getItem('pa-tdkey')||''}catch(e){}
 try{const j=JSON.parse(localStorage.getItem(KEY)||'{}');
-  if(Array.isArray(j.syms)&&j.syms.length)syms=[...new Set(j.syms.map(k=>/USDT$/.test(k)?k:k+'USDT'))];
-  alerts=(j.alerts||[]).map(a=>({...a,sym:/USDT$/.test(a.sym)?a.sym:a.sym+'USDT'}));log=j.log||[];
-  if(syms.includes(j.cur))cur=j.cur;if(TFS.includes(j.tf))tf=j.tf;if(typeof j.panel==='boolean')panelOpen=j.panel}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({syms,alerts,log:log.slice(0,30),cur,tf,panel:panelOpen}))}catch(e){}};
-const P={};const mk=k=>P[k]||(P[k]={price:0,chg:0,pct:0});syms.forEach(mk);
+  if(Array.isArray(j.syms)&&j.syms.length){syms=[...new Set(j.syms.map(k=>isUS(k)||/USDT$/.test(k)?k:k+'USDT'))];if(!j.v3)for(const k of['US:SOXX','US:AAPL'])if(!syms.includes(k))syms.splice(3,0,k)}
+  alerts=(j.alerts||[]).map(a=>({...a,sym:isUS(a.sym)||/USDT$/.test(a.sym)?a.sym:a.sym+'USDT'}));log=j.log||[];
+  if(syms.includes(j.cur))cur=j.cur;if(TFS.includes(j.tf))tf=j.tf;if(typeof j.panel==='boolean')panelOpen=j.panel;if(j.ind)ind=j.ind}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({v3:1,syms,alerts,log:log.slice(0,30),cur,tf,panel:panelOpen,ind}))}catch(e){}};
+const P={};const mk=k=>P[k]||(P[k]={price:0,chg:0,pct:0,pc:0});syms.forEach(mk);
 
 // ---- chart ----
 const chart=LW.createChart($('chart'),{
@@ -152,116 +168,221 @@ const chart=LW.createChart($('chart'),{
   layout:{background:{type:'solid',color:'#0e1117'},textColor:'#8d96a0',fontSize:12},
   grid:{vertLines:{color:'#1a2029'},horzLines:{color:'#1a2029'}},
   crosshair:{mode:LW.CrosshairMode.Normal,vertLine:{color:'#6b7480',labelBackgroundColor:'#2a313c'},horzLine:{color:'#6b7480',labelBackgroundColor:'#2a313c'}},
-  rightPriceScale:{borderColor:'#252c36',scaleMargins:{top:.12,bottom:.2}},
+  rightPriceScale:{borderColor:'#252c36'},
   timeScale:{borderColor:'#252c36',timeVisible:true,secondsVisible:false,rightOffset:6},
-  trackingMode:{exitMode:LW.TrackingModeExitMode.OnTouchEnd},
+  trackingMode:{exitMode:LW.TrackingModeExitMode.OnNextTap},
   handleScale:{pinch:true,mouseWheel:true,axisPressedMouseMove:true},
   handleScroll:{horzTouchDrag:true,vertTouchDrag:false,pressedMouseMove:true,mouseWheel:true}
 });
 const candles=chart.addCandlestickSeries({upColor:UP,downColor:DN,borderVisible:false,wickUpColor:UP,wickDownColor:DN,priceFormat:{type:'custom',formatter:fmt,minMove:1e-6}});
 const vol=chart.addHistogramSeries({priceScaleId:'vol',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
-chart.priceScale('vol').applyOptions({scaleMargins:{top:.85,bottom:0}});
-let bars=[],lines=[],pickLine=null;
+const lineOpt=(c,w=1)=>({color:c,lineWidth:w,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,priceFormat:{type:'custom',formatter:fmt,minMove:1e-6}});
+const S={ma20:chart.addLineSeries(lineOpt('#f5c542')),ma60:chart.addLineSeries(lineOpt('#4fa3ff')),ma120:chart.addLineSeries(lineOpt('#c77dff')),
+  bbu:chart.addLineSeries(lineOpt('#8d96a088')),bbm:chart.addLineSeries(lineOpt('#8d96a055')),bbl:chart.addLineSeries(lineOpt('#8d96a088')),
+  rsi:chart.addLineSeries({color:'#c77dff',lineWidth:1,priceScaleId:'rsi',priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false})};
+S.rsi.createPriceLine({price:70,color:'#ef535088',lineWidth:1,lineStyle:LW.LineStyle.Dashed,axisLabelVisible:false});
+S.rsi.createPriceLine({price:30,color:'#26a69a88',lineWidth:1,lineStyle:LW.LineStyle.Dashed,axisLabelVisible:false});
+function layout(){
+  const r=ind.rsi;
+  chart.priceScale('right').applyOptions({scaleMargins:r?{top:.08,bottom:.34}:{top:.1,bottom:.2}});
+  chart.priceScale('vol').applyOptions({scaleMargins:r?{top:.56,bottom:.32}:{top:.85,bottom:0}});
+  chart.priceScale('rsi').applyOptions({scaleMargins:{top:.72,bottom:.02},visible:r,borderColor:'#252c36'});
+}
+let bars=[],lines=[];
 
+// ---- indicators ----
+const sma=(n)=>{const o=[];let s=0;bars.forEach((b,i)=>{s+=b.close;if(i>=n)s-=bars[i-n].close;if(i>=n-1)o.push({time:b.time,value:s/n})});return o};
+function bb(){const u=[],m=[],l=[],n=20;for(let i=n-1;i<bars.length;i++){let s=0;for(let j=i-n+1;j<=i;j++)s+=bars[j].close;const a=s/n;let v=0;for(let j=i-n+1;j<=i;j++)v+=(bars[j].close-a)**2;const sd=Math.sqrt(v/n),t=bars[i].time;u.push({time:t,value:a+2*sd});m.push({time:t,value:a});l.push({time:t,value:a-2*sd})}return[u,m,l]}
+function rsi(n=14){const o=[];let g=0,ls=0;for(let i=1;i<bars.length;i++){const d=bars[i].close-bars[i-1].close,up=Math.max(d,0),dn=Math.max(-d,0);
+  if(i<=n){g+=up;ls+=dn;if(i===n){g/=n;ls/=n;o.push({time:bars[i].time,value:ls?100-100/(1+g/ls):100})}}
+  else{g=(g*(n-1)+up)/n;ls=(ls*(n-1)+dn)/n;o.push({time:bars[i].time,value:ls?100-100/(1+g/ls):100})}}return o}
+let indT=0;
+function drawInd(force){
+  const now=Date.now();if(!force&&now-indT<1000)return;indT=now;
+  const on=(k,d)=>S[k].setData(d);
+  on('ma20',ind.ma20?sma(20):[]);on('ma60',ind.ma60?sma(60):[]);on('ma120',ind.ma120?sma(120):[]);
+  if(ind.bb){const[u,m,l]=bb();on('bbu',u);on('bbm',m);on('bbl',l)}else{on('bbu',[]);on('bbm',[]);on('bbl',[])}
+  on('rsi',ind.rsi?rsi():[]);
+}
+
+// ---- legend & crosshair ----
 function legend(b){
-  $('lsym').textContent=label(cur)+'USDT.P';
+  $('lsym').textContent=full(cur);
   const p=P[cur];
   if(p.price){$('lpx').textContent=fmt(p.price);$('lpx').style.color=p.chg>=0?UP:DN;
-    $('lchg').textContent=`${p.chg>=0?'+':'−'}${fmt(Math.abs(p.chg))}  ${p.pct>=0?'+':''}${p.pct.toFixed(2)}%`;$('lchg').style.color=p.chg>=0?UP:DN}
+    $('lchg').textContent=p.pc||!isUS(cur)?`${p.chg>=0?'+':'−'}${fmt(Math.abs(p.chg))}  ${p.pct>=0?'+':''}${p.pct.toFixed(2)}%`:'';$('lchg').style.color=p.chg>=0?UP:DN}
+  else{$('lpx').textContent='–';$('lchg').textContent=''}
   b=b||bars.at(-1);
   $('lohlc').innerHTML=b?`시 <b>${fmt(b.open)}</b> 고 <b>${fmt(b.high)}</b> 저 <b>${fmt(b.low)}</b> 종 <b>${fmt(b.close)}</b>`:'';
 }
-chart.subscribeCrosshairMove(p=>{const d=p.time&&p.seriesData.get(candles);legend(d||null)});
-chart.subscribeClick(p=>{
-  if(!p.point)return;const pr=candles.coordinateToPrice(p.point.y);if(!(pr>0))return;
-  pick=roundP(pr);$('picktxt').textContent=fmt(pick);$('pickbar').classList.add('on');$('target').value=fmt(pick);drawLines();
+let lastPtr='touch';
+$('chart').addEventListener('pointerdown',e=>{lastPtr=e.pointerType},true);
+chart.subscribeCrosshairMove(p=>{
+  const d=p.time&&p.seriesData.get(candles);legend(d||null);
+  if(lastPtr==='mouse')return;
+  if(p.point){const pr=candles.coordinateToPrice(p.point.y);if(pr>0){pick=roundP(pr);$('picktxt').textContent=fmt(pick);$('pickbar').classList.add('on')}}
+  else{$('pickbar').classList.remove('on');pick=null}
 });
-$('pickno').addEventListener('click',()=>{pick=null;$('pickbar').classList.remove('on');drawLines()});
-$('pickgo').addEventListener('click',()=>{if(pick)addAlert(pick);pick=null;$('pickbar').classList.remove('on')});
+chart.subscribeClick(p=>{if(lastPtr!=='mouse'||!p.point)return;const pr=candles.coordinateToPrice(p.point.y);if(!(pr>0))return;
+  pick=roundP(pr);$('picktxt').textContent=fmt(pick);$('pickbar').classList.add('on')});
+$('pickno').addEventListener('click',()=>{pick=null;$('pickbar').classList.remove('on')});
+$('pickgo').addEventListener('click',()=>{if(pick)addAlert(pick);$('pickbar').classList.remove('on');pick=null});
 
 function drawLines(){
   lines.forEach(l=>candles.removePriceLine(l));lines=[];
   for(const a of alerts)if(!a.done&&a.sym===cur)lines.push(candles.createPriceLine({price:a.price,color:ACC,lineWidth:1,lineStyle:LW.LineStyle.Dashed,axisLabelVisible:true,title:'알림'}));
-  if(pick)lines.push(candles.createPriceLine({price:pick,color:'#9aa4b0',lineWidth:1,lineStyle:LW.LineStyle.Dotted,axisLabelVisible:true,title:''}));
 }
 
-// ---- data ----
+// ---- status ----
+let statMsg='';
+function setStat(ok,msg){$('stat').className=ok?'ok':'';$('stat').textContent=msg}
+
+// ---- data: bars ----
 let loadId=0;
+function setBars(b){
+  bars=b;candles.setData(bars);
+  vol.setData(bars.map(x=>({time:x.time,value:x.v,color:x.close>=x.open?'#26a69a55':'#ef535055'})));
+  if(bars.length)chart.timeScale().setVisibleLogicalRange({from:bars.length-120,to:bars.length+6});
+  drawInd(true);drawLines();legend();
+}
 async function loadBars(){
-  const id=++loadId;
+  const id=++loadId,k=cur;statMsg='';
   try{
-    const r=await fetch(`${REST}/klines?symbol=${cur}&interval=${tf}&limit=1000`);
-    if(!r.ok)throw new Error(r.status);
-    const a=await r.json();if(id!==loadId)return;
-    bars=a.map(c=>({time:c[0]/1000+KST,open:+c[1],high:+c[2],low:+c[3],close:+c[4],v:+c[5]}));
-    candles.setData(bars);
-    vol.setData(bars.map(b=>({time:b.time,value:b.v,color:b.close>=b.open?'#26a69a55':'#ef535055'})));
-    chart.timeScale().setVisibleLogicalRange({from:bars.length-120,to:bars.length+6});
-    if(!P[cur].price)P[cur].price=bars.at(-1).close;
-    drawLines();legend();
+    if(isUS(k)){
+      if(!tdkey){statMsg=fkey?'지난 차트는 Twelve Data 키가 있어야 보여요. 지금부터 쌓여요.':'나스닥 종목은 알림 패널의 "나스닥 주식 연결"에 키를 넣어야 보여요.';
+        const p=P[k];setBars(p.price?[{time:Math.floor(Date.now()/1000/TFSEC[tf])*TFSEC[tf]+KST,open:p.price,high:p.price,low:p.price,close:p.price,v:0}]:[]);return}
+      const r=await fetch(`${TD}/time_series?symbol=${encodeURIComponent(tk(k))}&interval=${TDI[tf]}&outputsize=1000&timezone=UTC&apikey=${encodeURIComponent(tdkey)}`);
+      const j=await r.json();if(id!==loadId)return;
+      if(j.status==='error'||!j.values)throw new Error(j.message||'Twelve Data 오류');
+      setBars(j.values.reverse().map(c=>({time:Date.parse((c.datetime.length<=10?c.datetime+'T00:00:00':c.datetime.replace(' ','T'))+'Z')/1000+KST,open:+c.open,high:+c.high,low:+c.low,close:+c.close,v:+(c.volume||0)})));
+      if(!P[k].price)P[k].price=bars.at(-1).close;legend();
+    }else{
+      const r=await fetch(`${REST}/klines?symbol=${k}&interval=${tf}&limit=1000`);
+      if(!r.ok)throw new Error(r.status);
+      const a=await r.json();if(id!==loadId)return;
+      setBars(a.map(c=>({time:c[0]/1000+KST,open:+c[1],high:+c[2],low:+c[3],close:+c[4],v:+c[5]})));
+      if(!P[k].price)P[k].price=bars.at(-1).close;legend();
+    }
   }catch(e){
-    $('stat').className='';$('stat').textContent=e instanceof TypeError?'인터넷 접속이 막혔어요. 사파리에서 주소로 열어 주세요.':`불러오기 실패 (${e.message})`;
-    setTimeout(()=>id===loadId&&loadBars(),5000);
+    if(id!==loadId)return;
+    statMsg=e instanceof TypeError?'인터넷 접속이 막혔어요. 사파리에서 주소로 열어 주세요.':`불러오기 실패: ${e.message}`;
+    setTimeout(()=>id===loadId&&loadBars(),isUS(k)?30000:5000);
   }
 }
+function liveBar(k,price,tsMs,v=0){
+  if(k!==cur)return;
+  const sec=TFSEC[tf],t=Math.floor(tsMs/1000/sec)*sec+KST,l=bars.at(-1);
+  if(!l){const b={time:t,open:price,high:price,low:price,close:price,v};bars.push(b);candles.update(b);return}
+  if(t<l.time)return;
+  if(t>l.time&&tf!=='1d'){const b={time:t,open:price,high:price,low:price,close:price,v};bars.push(b);candles.update(b)}
+  else{l.close=price;l.high=Math.max(l.high,price);l.low=Math.min(l.low,price);l.v+=v;candles.update(l)}
+  const b=bars.at(-1);vol.update({time:b.time,value:b.v,color:b.close>=b.open?'#26a69a55':'#ef535055'});drawInd();
+}
+
+// ---- data: prices ----
 async function prices(){
   try{const a=await(await fetch(`${REST}/ticker/24hr`)).json();for(const t of a)if(P[t.symbol])Object.assign(P[t.symbol],{price:+t.lastPrice,chg:+t.priceChange,pct:+t.priceChangePercent});legend()}catch(e){}
 }
+async function usQuotes(){
+  const us=syms.filter(isUS);if(!us.length)return;
+  for(const k of us){const p=mk(k);
+    try{
+      if(fkey){const q=await(await fetch(`${FH}/quote?symbol=${encodeURIComponent(tk(k))}&token=${encodeURIComponent(fkey)}`)).json();
+        if(q.c){p.pc=q.pc;if(!p.price||!fws||fws.readyState!==1)p.price=q.c;p.chg=p.price-p.pc;p.pct=p.pc?p.chg/p.pc*100:0}}
+      else if(tdkey){const q=await(await fetch(`${TD}/quote?symbol=${encodeURIComponent(tk(k))}&apikey=${encodeURIComponent(tdkey)}`)).json();
+        if(q.close){const np=+q.close,prev=p.price;p.pc=+q.previous_close;p.price=np;p.chg=np-p.pc;p.pct=p.pc?p.chg/p.pc*100:0;if(prev)checkAlerts(k,prev,np);liveBar(k,np,Date.now())}}
+    }catch(e){}}
+  legend();
+}
+setInterval(usQuotes,60000);
 
-// ticker for all symbols (alerts)
+function checkAlerts(k,prev,price){
+  for(const a of alerts)if(!a.done&&a.sym===k&&((a.dir==='up'&&prev<a.price&&price>=a.price)||(a.dir==='down'&&prev>a.price&&price<=a.price)))fire(a);
+}
+function tick(k,price,chg,pct){
+  const p=P[k];if(!p)return;const prev=p.price;p.price=price;
+  if(chg!=null){p.chg=chg;p.pct=pct}else if(p.pc){p.chg=price-p.pc;p.pct=p.chg/p.pc*100}
+  if(prev)checkAlerts(k,prev,price);
+  if(k===cur)legend();
+}
+
+// binance: ticker for all
 let tws,tT,lastT=0;
 function connectT(){
-  clearTimeout(tT);if(tws){tws.onclose=null;try{tws.close()}catch(e){}}
-  tws=new WebSocket(`${WSB}/stream?streams=`+syms.map(k=>k.toLowerCase()+'@ticker').join('/'));
+  clearTimeout(tT);if(tws){tws.onclose=null;try{tws.close()}catch(e){}}tws=null;
+  const b=syms.filter(k=>!isUS(k));if(!b.length)return;
+  tws=new WebSocket(`${WSB}/stream?streams=`+b.map(k=>k.toLowerCase()+'@ticker').join('/'));
   tws.onmessage=e=>{try{const d=JSON.parse(e.data).data;if(d&&d.e==='24hrTicker'){lastT=Date.now();tick(d.s,+d.c,+d.p,+d.P)}}catch(err){}};
   tws.onclose=()=>{tT=setTimeout(connectT,3000)};tws.onerror=()=>{try{tws.close()}catch(e){}};
 }
-function tick(k,price,chg,pct){
-  const p=P[k];if(!p)return;const prev=p.price;Object.assign(p,{price,chg,pct});
-  if(prev)for(const a of alerts)if(!a.done&&a.sym===k&&((a.dir==='up'&&prev<a.price&&price>=a.price)||(a.dir==='down'&&prev>a.price&&price<=a.price)))fire(a);
-  if(k===cur)legend();
-}
-// kline for current chart
+// binance: kline for current
 let kws,kT;
 function connectK(){
-  clearTimeout(kT);if(kws){kws.onclose=null;try{kws.close()}catch(e){}}
+  clearTimeout(kT);if(kws){kws.onclose=null;try{kws.close()}catch(e){}}kws=null;
+  if(isUS(cur))return;
   const s=cur,t=tf;
   kws=new WebSocket(`${WSB}/ws/${s.toLowerCase()}@kline_${t}`);
   kws.onmessage=e=>{try{const k=JSON.parse(e.data).k;if(!k||s!==cur||t!==tf||!bars.length)return;
     const b={time:k.t/1000+KST,open:+k.o,high:+k.h,low:+k.l,close:+k.c,v:+k.v};
     if(b.time<bars.at(-1).time)return;
     if(b.time===bars.at(-1).time)bars[bars.length-1]=b;else bars.push(b);
-    candles.update(b);vol.update({time:b.time,value:b.v,color:b.close>=b.open?'#26a69a55':'#ef535055'});
-    const p=P[cur];if(!p.price)p.price=b.close;legend()}catch(err){}};
+    candles.update(b);vol.update({time:b.time,value:b.v,color:b.close>=b.open?'#26a69a55':'#ef535055'});drawInd();
+    if(!P[cur].price)P[cur].price=b.close;legend()}catch(err){}};
   kws.onclose=()=>{kT=setTimeout(connectK,3000)};kws.onerror=()=>{try{kws.close()}catch(e){}};
 }
-setInterval(()=>{const ok=tws&&tws.readyState===1&&Date.now()-lastT<15000;$('stat').className=ok?'ok':'';$('stat').textContent=ok?'바이낸스 실시간':'연결 중…'},2000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){connectT();connectK();prices();loadBars()}});
+// finnhub: trades for US
+let fws,fT,lastF=0;
+function connectF(){
+  clearTimeout(fT);if(fws){fws.onclose=null;try{fws.close()}catch(e){}}fws=null;
+  const us=syms.filter(isUS);if(!fkey||!us.length)return;
+  fws=new WebSocket('wss://ws.finnhub.io?token='+encodeURIComponent(fkey));
+  fws.onopen=()=>us.forEach(k=>fws.send(JSON.stringify({type:'subscribe',symbol:tk(k)})));
+  fws.onmessage=e=>{try{const d=JSON.parse(e.data);if(d.type==='trade'){lastF=Date.now();for(const t of d.data){const k='US:'+t.s;tick(k,t.p);liveBar(k,t.p,t.t,t.v||0)}}}catch(err){}};
+  fws.onclose=()=>{fT=setTimeout(connectF,5000)};fws.onerror=()=>{try{fws.close()}catch(e){}};
+}
+setInterval(()=>{
+  if(statMsg)return setStat(false,statMsg);
+  if(isUS(cur)){const ok=fws&&fws.readyState===1;
+    return setStat(ok,ok?(Date.now()-lastF<60000?'나스닥 실시간':'나스닥 연결됨 · 장 시간 외엔 멈춰 있어요'):tdkey?'나스닥 · 1분마다 갱신':'나스닥 키 필요')}
+  const ok=tws&&tws.readyState===1&&Date.now()-lastT<15000;setStat(ok,ok?'바이낸스 실시간':'연결 중…');
+},1500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){connectT();connectK();connectF();prices();usQuotes();loadBars()}});
 
 // ---- ui ----
 function drawTop(){
   $('tabs').innerHTML=syms.map(k=>`<button type="button" data-k="${esc(k)}" aria-pressed="${k===cur}">${esc(label(k))}</button>`).join('');
   $('tf').innerHTML=TFS.map(m=>`<button type="button" data-m="${m}" aria-pressed="${m===tf}">${m}</button>`).join('');
+  $('ind').innerHTML=INDS.map(([k,n])=>`<button type="button" data-i="${k}" aria-pressed="${!!ind[k]}">${n}</button>`).join('');
   $('panel').hidden=!panelOpen;$('panelbtn').setAttribute('aria-expanded',panelOpen);$('panelbtn').classList.toggle('on',panelOpen);
 }
-function switchTo(k){cur=k;pick=null;$('pickbar').classList.remove('on');bars=[];save();drawTop();legend();loadBars();connectK();
+function switchTo(k){cur=k;pick=null;$('pickbar').classList.remove('on');bars=[];save();drawTop();legend();setBars([]);loadBars();connectK();
   $('tabs').querySelector('[aria-pressed=true]')?.scrollIntoView({inline:'nearest',block:'nearest'})}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.k!==cur)switchTo(b.dataset.k)});
-$('tf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tf=b.dataset.m;save();drawTop();loadBars();connectK()});
+$('tf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tf=b.dataset.m;save();drawTop();setBars([]);loadBars();connectK()});
+$('ind').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ind[b.dataset.i]=!ind[b.dataset.i];save();drawTop();layout();drawInd(true)});
 $('panelbtn').addEventListener('click',()=>{panelOpen=!panelOpen;save();drawTop()});
 $('quick').innerHTML=[-5,-2,-1,1,2,5].map(x=>`<button class="btn" type="button" data-x="${x}">${x>0?'+':''}${x}%</button>`).join('');
-$('quick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!P[cur].price)return;pick=roundP(P[cur].price*(1+b.dataset.x/100));$('target').value=fmt(pick);drawLines()});
+$('quick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!P[cur].price)return;$('target').value=fmt(roundP(P[cur].price*(1+b.dataset.x/100)))});
 
-$('addf').addEventListener('submit',async e=>{e.preventDefault();let k=$('addsym').value.trim().toUpperCase().replace(/\.P$/,'').replace(/[^A-Z0-9]/g,'');
-  if(!k)return;if(!k.endsWith('USDT'))k+='USDT';$('addsym').value='';
+$('addf').addEventListener('submit',async e=>{e.preventDefault();const raw=$('addsym').value.trim().toUpperCase();$('addsym').value='';if(!raw)return;
+  if(/^US:/.test(raw)){const t=raw.slice(3).replace(/[^A-Z0-9.]/g,''),k='US:'+t;if(!t)return;if(syms.includes(k))return switchTo(k);
+    if(!fkey&&!tdkey){$('addsym').placeholder='나스닥 키를 먼저 넣어 주세요';return}
+    syms.push(k);mk(k);save();connectF();await usQuotes();
+    if(!P[k].price){syms=syms.filter(x=>x!==k);save();connectF();$('addsym').placeholder=`${t}를 찾지 못했어요`;return}
+    return switchTo(k)}
+  let k=raw.replace(/\.P$/,'').replace(/[^A-Z0-9]/g,'');if(!k.endsWith('USDT'))k+='USDT';
   if(syms.includes(k))return switchTo(k);
   try{const r=await fetch(`${REST}/ticker/price?symbol=${k}`);if(!r.ok)throw 0;mk(k).price=+(await r.json()).price;syms.push(k);connectT();prices();switchTo(k)}
-  catch(err){$('addsym').placeholder=`${label(k)}는 바이낸스 선물에 없어요`}});
-$('rm').addEventListener('click',()=>{if(syms.length<2)return;syms=syms.filter(k=>k!==cur);connectT();switchTo(syms[0])});
+  catch(err){$('addsym').placeholder=`${k.replace(/USDT$/,'')}는 바이낸스 선물에 없어요. 나스닥이면 US: 를 붙여요`}});
+$('rm').addEventListener('click',()=>{if(syms.length<2)return;syms=syms.filter(k=>k!==cur);connectT();connectF();switchTo(syms[0])});
+
+const keyForm=(fid,iid,store,set)=>{$(iid).value=store()?'저장됨':'';$(fid).addEventListener('submit',e=>{e.preventDefault();const v=$(iid).value.trim();if(!v||v==='저장됨')return;set(v);$(iid).value='저장됨';connectF();usQuotes().then(()=>{if(isUS(cur))loadBars()})})};
+keyForm('fkf','fkey',()=>fkey,v=>{fkey=v;try{localStorage.setItem('pa-fkey',v)}catch(e){}});
+keyForm('tdf','tdkey',()=>tdkey,v=>{tdkey=v;try{localStorage.setItem('pa-tdkey',v)}catch(e){}});
 
 // ---- alerts ----
 function addAlert(p){unlock();const c=P[cur].price;if(!(p>0)||!c)return;
-  alerts.push({id:Date.now(),sym:cur,price:p,dir:p>=c?'up':'down'});$('target').value='';pick=null;save();renderLists();drawLines()}
+  alerts.push({id:Date.now(),sym:cur,price:p,dir:p>=c?'up':'down'});$('target').value='';save();renderLists();drawLines()}
 function renderLists(){
   const act=alerts.filter(a=>!a.done);
   $('alerts').innerHTML=act.length?act.map(a=>`<li><span class="dot"></span><span class="txt"><b>${esc(label(a.sym))} ${fmt(a.price)}</b><small>${a.dir==='up'?'이상으로 오르면':'이하로 내리면'} 알림</small></span><button class="del" type="button" data-id="${a.id}" aria-label="알림 삭제">삭제</button></li>`).join(''):'<li><p class="empty">아직 알림이 없어요.</p></li>';
@@ -284,8 +405,9 @@ function fire(a){a.done=true;log.unshift({n:a.sym,price:a.price,time:new Date().
   renderLists();if(a.sym===cur)drawLines()}
 
 // ---- start ----
-drawTop();renderLists();legend();prices();loadBars();connectT();connectK();
+drawTop();layout();renderLists();legend();prices();usQuotes().then(()=>{if(isUS(cur))loadBars()});loadBars();connectT();connectK();connectF();
 }
 </script>
+
 </body>
 </html>
