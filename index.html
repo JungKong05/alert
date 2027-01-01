@@ -224,7 +224,7 @@ function drawInd(force){
 
 // ---- open interest ----
 let oiData=[],oiId=0;
-const oiSet=d=>{if(S.oi)S.oi.setData(d)};
+const oiSet=d=>{if(S.oi){S.oi.setData(d);S.oi.priceScale().applyOptions({autoScale:true})}};
 async function loadOI(){
   const id=++oiId,k=cur;oiData=[];oiSet([]);
   if(!ind.oi||isUS(k))return;
@@ -293,7 +293,7 @@ $('chart').addEventListener('wheel',()=>setTimeout(clamp,30),{passive:true,captu
 
 // ---- price scale auto ----
 function autoState(){$('autobtn').classList.toggle('on',chart.priceScale('right').options().autoScale)}
-$('autobtn').addEventListener('click',()=>{chart.priceScale('right').applyOptions({autoScale:true});autoState()});
+$('autobtn').addEventListener('click',()=>{chart.panes().forEach(p=>p.priceScale('right').applyOptions({autoScale:true}));autoState()});
 $('chart').addEventListener('pointerup',()=>setTimeout(autoState,50),true);
 $('chart').addEventListener('dblclick',()=>setTimeout(autoState,50),true);
 
@@ -476,7 +476,7 @@ drawTop();layout();autoState();renderLists();legend();prices();usQuotes().then((
 <script>
 // 새 버전 자동 확인: 올라온 파일의 VER가 다르면 새로고침
 {
-const VER='20270102-13';
+const VER='20270102-14';
 async function checkVer(){
   try{
     const t=await(await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();
