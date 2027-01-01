@@ -8,6 +8,8 @@
 <meta name="apple-mobile-web-app-title" content="목표가 알림">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0e1117">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
 <title>목표가 알림</title>
 <style>
 :root{color-scheme:dark;--bg:#0e1117;--panel:#161b22;--ink:#e6e8eb;--muted:#8d96a0;--line:#252c36;--up:#26a69a;--down:#ef5350;--acc:#f08c00}
@@ -454,7 +456,7 @@ drawTop();layout();autoState();renderLists();legend();prices();usQuotes().then((
 <script>
 // 새 버전 자동 확인: 올라온 파일의 VER가 다르면 새로고침
 {
-const VER='20270102-7';
+const VER='20270102-8';
 async function checkVer(){
   try{
     const t=await(await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();
