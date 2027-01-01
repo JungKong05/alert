@@ -41,7 +41,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .legend .ohlc b{font-weight:500;color:var(--ink)}
 #autobtn{position:absolute;right:8px;bottom:36px;z-index:4;min-width:36px;min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-weight:700;cursor:pointer}
 #autobtn.on{color:var(--acc);border-color:var(--acc)}
-#stat{position:absolute;right:110px;top:8px;z-index:3;font-size:12px;color:var(--muted);pointer-events:none}
+#stat{position:absolute;right:110px;top:8px;z-index:3;font-size:12px;color:var(--muted);pointer-events:none;max-width:min(46%,420px);text-align:right;background:#0e1117cc;border-radius:6px;padding:2px 6px}
 #stat.ok::before{content:"● ";color:var(--up)}
 #pickbar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;display:none;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 14px;box-shadow:0 8px 24px #0008;white-space:nowrap}
 #pickbar.on{display:flex}
@@ -329,7 +329,7 @@ async function loadBars(){
     }
   }catch(e){
     if(id!==loadId)return;
-    statMsg=e instanceof TypeError?'인터넷 접속이 막혔어요. 사파리에서 주소로 열어 주세요.':`불러오기 실패: ${e.message}`;
+    const em=String(e.message||'');statMsg=e instanceof TypeError?'인터넷 접속이 막혔어요. 사파리에서 주소로 열어 주세요.':/apikey/i.test(em)?'Twelve Data 키가 틀렸어요. 알림 패널에서 다시 넣어 주세요.':/credits|limit/i.test(em)?'Twelve Data 오늘 사용 한도를 다 썼어요. 내일 다시 돼요.':`불러오기 실패: ${em.slice(0,80)}`;
     setTimeout(()=>id===loadId&&loadBars(),isUS(k)?30000:5000);
   }
 }
@@ -440,7 +440,7 @@ $('addf').addEventListener('submit',async e=>{e.preventDefault();const raw=$('ad
   catch(err){$('addsym').placeholder=`${k.replace(/USDT$/,'')}는 바이낸스 선물에 없어요. 나스닥이면 US: 를 붙여요`}});
 $('rm').addEventListener('click',()=>{if(syms.length<2)return;syms=syms.filter(k=>k!==cur);connectT();connectF();switchTo(syms[0])});
 
-const keyForm=(fid,iid,store,set)=>{$(iid).value=store()?'저장됨':'';$(fid).addEventListener('submit',e=>{e.preventDefault();const v=$(iid).value.trim();if(!v||v==='저장됨')return;set(v);$(iid).value='저장됨';connectF();usQuotes().then(()=>{if(isUS(cur))loadBars()})})};
+const keyForm=(fid,iid,store,set)=>{$(iid).value=store()?'저장됨':'';$(iid).addEventListener('focus',()=>{if($(iid).value==='저장됨')$(iid).value=''});$(iid).addEventListener('blur',()=>{if(!$(iid).value&&store())$(iid).value='저장됨'});$(fid).addEventListener('submit',e=>{e.preventDefault();const v=$(iid).value.replace('저장됨','').replace(/[^A-Za-z0-9_-]/g,'');if(!v)return;statMsg='';set(v);$(iid).value='저장됨';connectF();usQuotes().then(()=>{if(isUS(cur))loadBars()})})};
 keyForm('fkf','fkey',()=>fkey,v=>{fkey=v;try{localStorage.setItem('pa-fkey',v)}catch(e){}});
 keyForm('tdf','tdkey',()=>tdkey,v=>{tdkey=v;try{localStorage.setItem('pa-tdkey',v)}catch(e){}});
 
@@ -476,7 +476,7 @@ drawTop();layout();autoState();renderLists();legend();prices();usQuotes().then((
 <script>
 // 새 버전 자동 확인: 올라온 파일의 VER가 다르면 새로고침
 {
-const VER='20270102-12';
+const VER='20270102-13';
 async function checkVer(){
   try{
     const t=await(await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();
