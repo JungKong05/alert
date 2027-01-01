@@ -456,7 +456,7 @@ drawTop();layout();autoState();renderLists();legend();prices();usQuotes().then((
 <script>
 // 새 버전 자동 확인: 올라온 파일의 VER가 다르면 새로고침
 {
-const VER='20270102-8';
+const VER='20270102-9';
 async function checkVer(){
   try{
     const t=await(await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();
