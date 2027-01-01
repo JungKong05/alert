@@ -140,7 +140,7 @@ const TFS=['1m','5m','15m','1h','4h','1d'], KEY='pa-bnf-v1', KST=9*3600;
 const TFSEC={'1m':60,'5m':300,'15m':900,'1h':3600,'4h':14400,'1d':86400};
 const TDI={'1m':'1min','5m':'5min','15m':'15min','1h':'1h','4h':'4h','1d':'1day'};
 const INDS=[['ma20','MA20'],['ma60','MA60'],['ma120','MA120'],['bb','BB'],['rsi','RSI'],['oi','OI']];
-const OIP={'1m':'5m','5m':'5m','15m':'15m','1h':'1h','4h':'4h','1d':'1d'};
+const OIP={'1m':'5m','5m':'5m','15m':'5m','1h':'15m','4h':'1h','1d':'4h'};
 const cmp=n=>Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2}).format(n);
 const REST='https://fapi.binance.com/fapi/v1', WSB='wss://fstream.binance.com', FH='https://finnhub.io/api/v1', TD='https://api.twelvedata.com';
 const UP='#26a69a', DN='#ef5350', ACC='#f08c00';
@@ -182,7 +182,7 @@ const lineOpt=(c,w=1)=>({color:c,lineWidth:w,priceLineVisible:false,lastValueVis
 const S={ma20:chart.addLineSeries(lineOpt('#f5c542')),ma60:chart.addLineSeries(lineOpt('#4fa3ff')),ma120:chart.addLineSeries(lineOpt('#c77dff')),
   bbu:chart.addLineSeries(lineOpt('#8d96a088')),bbm:chart.addLineSeries(lineOpt('#8d96a055')),bbl:chart.addLineSeries(lineOpt('#8d96a088')),
   rsi:chart.addLineSeries({color:'#c77dff',lineWidth:1,priceScaleId:'rsi',priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false}),
-  oi:chart.addLineSeries({color:'#ffb74d',lineWidth:2,priceScaleId:'oi',priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,priceFormat:{type:'custom',formatter:cmp,minMove:1e-6}})};
+  oi:chart.addCandlestickSeries({priceScaleId:'oi',upColor:UP,downColor:DN,borderVisible:false,wickUpColor:UP,wickDownColor:DN,priceLineVisible:false,lastValueVisible:true,priceFormat:{type:'custom',formatter:cmp,minMove:1e-6}})};
 S.rsi.createPriceLine({price:70,color:'#ef535088',lineWidth:1,lineStyle:LW.LineStyle.Dashed,axisLabelVisible:false});
 S.rsi.createPriceLine({price:30,color:'#26a69a88',lineWidth:1,lineStyle:LW.LineStyle.Dashed,axisLabelVisible:false});
 function layout(){
@@ -217,16 +217,20 @@ async function loadOI(){
   try{
     const a=await(await fetch(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${k}&period=${OIP[tf]}&limit=500`)).json();
     if(id!==oiId||!Array.isArray(a))return;
-    const sec=TFSEC[tf];
-    oiData=a.map(o=>({time:Math.floor(o.timestamp/1000/sec)*sec+KST,value:+o.sumOpenInterest}));
-    S.oi.setData(oiData);legend();
+    const sec=Math.max(TFSEC[tf],300),out=[];let prev=null;
+    for(const o of a){const t=Math.floor(o.timestamp/1000/sec)*sec+KST,v=+o.sumOpenInterest,l=out.at(-1);
+      if(l&&l.time===t){l.close=v;l.high=Math.max(l.high,v);l.low=Math.min(l.low,v)}
+      else{const op=prev??v;out.push({time:t,open:op,high:Math.max(op,v),low:Math.min(op,v),close:v})}
+      prev=v}
+    oiData=out;S.oi.setData(oiData);legend();
   }catch(e){}
 }
 async function liveOI(){
   if(!ind.oi||isUS(cur)||!oiData.length)return;
   try{const o=await(await fetch(`${REST}/openInterest?symbol=${cur}`)).json();if(!o.openInterest)return;
-    const sec=TFSEC[tf],t=Math.floor(o.time/1000/sec)*sec+KST,l=oiData.at(-1),v=+o.openInterest;
-    if(t<l.time)return;if(t===l.time)l.value=v;else oiData.push({time:t,value:v});S.oi.update(oiData.at(-1));legend()}catch(e){}
+    const sec=Math.max(TFSEC[tf],300),t=Math.floor(o.time/1000/sec)*sec+KST,l=oiData.at(-1),v=+o.openInterest;
+    if(t<l.time)return;if(t===l.time){l.close=v;l.high=Math.max(l.high,v);l.low=Math.min(l.low,v)}else oiData.push({time:t,open:l.close,high:Math.max(l.close,v),low:Math.min(l.close,v),close:v});
+    S.oi.update(oiData.at(-1));legend()}catch(e){}
 }
 setInterval(liveOI,20000);
 
@@ -240,8 +244,8 @@ function legend(b){
   b=b||bars.at(-1);
   let oiTxt='';
   if(ind.oi&&!isUS(cur)&&oiData.length){const t=b?b.time:Infinity;let o=null;for(let i=oiData.length-1;i>=0;i--)if(oiData[i].time<=t){o=oiData[i];break}
-    if(o){const i=oiData.indexOf(o),base=oiData[Math.max(0,i-Math.round(86400/Math.max(TFSEC[tf],300)))];const ch=base?(o.value/base.value-1)*100:0;
-      oiTxt=` · OI <b>${cmp(o.value)}</b> <span style="color:${ch>=0?UP:DN}">${ch>=0?'+':''}${ch.toFixed(1)}%</span>`}}
+    if(o){const i=oiData.indexOf(o),base=oiData[Math.max(0,i-Math.round(86400/Math.max(TFSEC[tf],300)))];const ch=base?(o.close/base.close-1)*100:0;
+      oiTxt=` · OI <b>${cmp(o.close)}</b> <span style="color:${ch>=0?UP:DN}">${ch>=0?'+':''}${ch.toFixed(1)}%</span>`}}
   $('lohlc').innerHTML=b?`시 <b>${fmt(b.open)}</b> 고 <b>${fmt(b.high)}</b> 저 <b>${fmt(b.low)}</b> 종 <b>${fmt(b.close)}</b>${oiTxt}`:'';
 }
 let lastPtr='touch';
@@ -441,7 +445,7 @@ drawTop();layout();renderLists();legend();prices();usQuotes().then(()=>{if(isUS(
 <script>
 // 새 버전 자동 확인: 올라온 파일의 VER가 다르면 새로고침
 {
-const VER='20270102-5';
+const VER='20270102-6';
 async function checkVer(){
   try{
     const t=await(await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();
