@@ -9,245 +9,283 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0e1117">
 <title>목표가 알림</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#0e1117;--panel:#161b22;--ink:#e6e8eb;--muted:#8d96a0;--line:#252c36;--up:#26a69a;--down:#ef5350;--acc:#f08c00}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",system-ui,sans-serif;overflow:hidden;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none}
 button,input{font:inherit;color:inherit}
+input{-webkit-user-select:text;user-select:text}
 button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
-.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-@media(min-width:900px){.grid{grid-template-columns:minmax(0,1fr) 360px}}
-header{border-bottom:1px solid var(--line);padding:12px 0 10px}
-.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
-.tabs button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
-.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.quote{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-top:6px}
-.quote h1{margin:0;font-size:16px;font-weight:600;color:var(--muted);width:100%}
-#price{font-size:clamp(32px,6vw,48px);font-weight:700;line-height:1.05}
-#chg{font-weight:600}
-#stat{font-size:13px;color:var(--muted);margin:4px 0 0}
-#stat b{color:#2fbf71}
-.chartbox{position:relative;height:clamp(300px,58vh,640px);margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none}
-#cv{display:block;width:100%;height:100%;cursor:crosshair}
-.tf{display:flex;gap:6px;margin-top:8px}
-.tf button{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
-.tf button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
-.hint{font-size:13px;color:var(--muted);margin:6px 2px 0}
-.panel{background:var(--panel);border-radius:12px;padding:14px;margin-top:12px}
-.panel h2{margin:0 0 10px;font-size:18px}
-.row{display:flex;flex-wrap:wrap;gap:8px}
-.row input{flex:1 1 160px;min-height:48px;font-size:18px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
-.btn{min-height:48px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+.app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.tabs{display:flex;gap:4px;overflow-x:auto;flex:1 1 300px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;min-height:36px;padding:0 12px;border-radius:8px;border:0;background:none;color:var(--muted);cursor:pointer;font-weight:600}
+.tabs button[aria-pressed=true]{background:var(--panel);color:var(--ink)}
+.tf{display:flex;gap:2px}
+.tf button{min-height:36px;min-width:40px;padding:0 8px;border-radius:8px;border:0;background:none;color:var(--muted);cursor:pointer}
+.tf button[aria-pressed=true]{color:var(--acc);background:var(--panel)}
+.icon{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
+.icon.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.body{flex:1;display:flex;min-height:0}
+.chartwrap{position:relative;flex:1;min-width:0}
+#chart{position:absolute;inset:0}
+.legend{position:absolute;left:10px;top:8px;z-index:3;pointer-events:none;font-size:13px;line-height:1.35}
+.legend .sym{font-size:15px;font-weight:700}
+.legend .px{font-size:26px;font-weight:700}
+.legend .ohlc{color:var(--muted)}
+.legend .ohlc b{font-weight:500;color:var(--ink)}
+#stat{position:absolute;right:80px;top:8px;z-index:3;font-size:12px;color:var(--muted);pointer-events:none}
+#stat.ok::before{content:"● ";color:var(--up)}
+#pickbar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;display:none;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 14px;box-shadow:0 8px 24px #0008;white-space:nowrap}
+#pickbar.on{display:flex}
+#pickbar button{min-height:40px;padding:0 14px;border-radius:9px;border:0;cursor:pointer;font-weight:700}
+#pickbar .go{background:var(--acc);color:#fff}
+#pickbar .no{background:none;color:var(--muted)}
+aside{width:340px;flex:none;border-left:1px solid var(--line);background:var(--bg);overflow-y:auto;padding:0 12px 20px;-webkit-overflow-scrolling:touch}
+aside[hidden]{display:none}
+@media(max-width:820px){aside{position:absolute;inset:auto 0 0 0;width:auto;max-height:70%;border-left:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;z-index:6;box-shadow:0 -10px 30px #0009}}
+.sec{padding:14px 0;border-bottom:1px solid var(--line)}
+.sec h2{margin:0 0 8px;font-size:15px}
+.row{display:flex;gap:6px}
+.row input{flex:1;min-height:44px;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.btn{min-height:44px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600;white-space:nowrap}
 .btn.main{background:var(--acc);border-color:var(--acc);color:#fff}
-.quick{margin-top:8px}.quick .btn{min-height:44px;font-weight:400;flex:1 1 56px}
-#snd[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.note{font-size:13px;color:var(--muted);margin:8px 0 0}
+.quick{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:6px}
+.quick .btn{min-height:38px;padding:0;font-weight:400;font-size:13px}
+.note{font-size:12px;color:var(--muted);margin:6px 0 0}
 .list{list-style:none;margin:0;padding:0}
-.list li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
-.list li:first-child{border-top:0}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--acc);flex:none}
+.list li{display:flex;align-items:center;gap:8px;padding:8px 0}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none}
 .done .dot{background:var(--muted)}
-.txt{flex:1}.txt b{display:block}.txt small{color:var(--muted);font-size:13px}
-.del{min-width:44px;min-height:44px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px}
-.empty{color:var(--muted);font-size:14px;margin:0}
-#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,160%);width:min(92vw,440px);background:var(--acc);color:#fff;border-radius:14px;padding:14px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px #0008;transition:transform .25s;z-index:9}
+.txt{flex:1}.txt b{display:block;font-weight:600}.txt small{color:var(--muted);font-size:12px}
+.del{min-width:44px;min-height:40px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:13px}
+.empty{color:var(--muted);font-size:13px;margin:0}
+#toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translate(-50%,-200%);width:min(92vw,440px);background:var(--acc);color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px #0009;transition:transform .25s;z-index:9}
 #toast.on{transform:translate(-50%,0)}
-#toast p{margin:0;flex:1;font-weight:600}
-#toast button{min-height:44px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#000;font-weight:700;cursor:pointer}
+#toast p{margin:0;flex:1;font-weight:700}
+#toast button{min-height:40px;padding:0 14px;border-radius:9px;border:0;background:#fff;color:#000;font-weight:700;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header>
-  <div class="wrap">
-    <div class="tabs" id="tabs" role="group" aria-label="종목 선택"></div>
-    <form class="row" id="addf" style="margin-top:4px"><input id="addsym" placeholder="종목 추가 (예: PEPE, SUI)" aria-label="종목 추가" style="flex:1 1 160px;min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)"><button class="btn" type="submit" style="min-height:44px">추가</button></form>
-    <div class="quote">
-      <h1 id="name">BTC / USDT</h1>
-      <span id="price">불러오는 중…</span>
-      <span id="chg"></span>
-    </div>
-    <p id="stat">바이낸스 연결 중…</p>
-  </div>
-</header>
-
-<main class="wrap grid" style="padding-bottom:40px">
-  <section>
-    <div class="chartbox"><canvas id="cv" aria-label="가격 캔들 차트. 누르면 그 가격이 알림 칸에 들어가요."></canvas></div>
+<div class="app">
+  <div class="top">
+    <div class="tabs" id="tabs" role="group" aria-label="종목"></div>
     <div class="tf" id="tf" role="group" aria-label="캔들 간격"></div>
-    <p class="hint">차트를 누르면 그 높이의 가격이 알림 칸에 들어가요. 초록은 오름, 빨강은 내림.</p>
-  </section>
-  <aside>
-    <div class="panel">
-      <h2>목표가 알림 만들기</h2>
-      <form class="row" id="f">
-        <input id="target" inputmode="decimal" placeholder="알림 받을 가격" aria-label="알림 받을 가격">
-        <button class="btn main" type="submit">알림 추가</button>
-      </form>
-      <div class="row quick" id="quick"></div>
-      <div class="row quick"><button class="btn" id="snd" type="button" aria-pressed="false">알림 소리 켜기</button></div>
-      <p class="note">소리는 버튼을 한 번 눌러야 켜져요. 이 화면이 켜져 있는 동안에만 알림이 울려요.</p>
+    <button class="icon" id="snd" type="button" aria-pressed="false">소리 꺼짐</button>
+    <button class="icon" id="panelbtn" type="button" aria-expanded="true">알림</button>
+  </div>
+  <div class="body">
+    <div class="chartwrap">
+      <div id="chart"></div>
+      <div class="legend" aria-live="off">
+        <div class="sym" id="lsym">BTCUSDT.P</div>
+        <div class="px" id="lpx">–</div>
+        <div id="lchg"></div>
+        <div class="ohlc" id="lohlc"></div>
+      </div>
+      <div id="stat">연결 중…</div>
+      <div id="pickbar"><span id="picktxt"></span><button class="go" id="pickgo" type="button">여기에 알림</button><button class="no" id="pickno" type="button">취소</button></div>
     </div>
-    <div class="panel">
-      <h2>내 알림</h2>
-      <ul class="list" id="alerts"></ul>
-    </div>
-    <div class="panel">
-      <h2>울린 기록</h2>
-      <ul class="list" id="log"></ul>
-    </div>
-  </aside>
-</main>
-
+    <aside id="panel">
+      <div class="sec">
+        <h2>목표가 알림</h2>
+        <form class="row" id="f">
+          <input id="target" inputmode="decimal" placeholder="알림 받을 가격" aria-label="알림 받을 가격">
+          <button class="btn main" type="submit">추가</button>
+        </form>
+        <div class="quick" id="quick"></div>
+        <p class="note">차트를 짧게 누르면 그 가격으로 알림을 걸 수 있어요. 꾹 누르면 십자선.</p>
+      </div>
+      <div class="sec">
+        <h2>내 알림</h2>
+        <ul class="list" id="alerts"></ul>
+      </div>
+      <div class="sec">
+        <h2>울린 기록</h2>
+        <ul class="list" id="log"></ul>
+      </div>
+      <div class="sec">
+        <h2>종목</h2>
+        <form class="row" id="addf">
+          <input id="addsym" placeholder="예: TSLA, SUI, PEPE" aria-label="종목 추가" autocapitalize="characters">
+          <button class="btn" type="submit">추가</button>
+        </form>
+        <div class="row" style="margin-top:6px"><button class="btn" id="rm" type="button" style="flex:1">지금 종목 빼기</button></div>
+        <p class="note">바이낸스 USDT 무기한 선물 종목이면 뭐든 추가돼요. 화면이 켜져 있는 동안에만 알림이 울려요.</p>
+      </div>
+    </aside>
+  </div>
+</div>
 <div id="toast" role="alert"><p id="tmsg"></p><button id="tok" type="button">확인</button></div>
 
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
-const DEF=['BTCUSDT','ETHUSDT','SOLUSDT','SOXLUSDT','SOXSUSDT','SKHYNIXUSDT','SOXXUSDT','ANTUSDT'];
-const TFS=['1m','5m','15m','1h','4h','1d'], KEEP=150, KEY='pa-bnf-v1';
-const REST='https://fapi.binance.com/fapi/v1', WSU='wss://fstream.binance.com/stream?streams=';
-const UP='#26a69a', DN='#ef5350';
+const LW=window.LightweightCharts;
+const DEF=['BTCUSDT','ETHUSDT','SOLUSDT','NVDAUSDT','AAPLUSDT','SOXLUSDT','SOXSUSDT','SKHYNIXUSDT','SOXXUSDT','ANTUSDT'];
+const TFS=['1m','5m','15m','1h','4h','1d'], KEY='pa-bnf-v1', KST=9*3600;
+const REST='https://fapi.binance.com/fapi/v1', WSB='wss://fstream.binance.com';
+const UP='#26a69a', DN='#ef5350', ACC='#f08c00';
 const dec=p=>p>=10000?1:p>=1?2:p>=.01?4:6;
-const fmt=p=>p.toLocaleString('en-US',{minimumFractionDigits:dec(p),maximumFractionDigits:dec(p)});
+const fmt=p=>(+p).toLocaleString('en-US',{minimumFractionDigits:dec(p),maximumFractionDigits:dec(p)});
 const roundP=p=>+p.toFixed(dec(p));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>parseFloat(String(v).replace(/[^\d.]/g,''));
-const ms=t=>({m:6e4,h:36e5,d:864e5})[t.slice(-1)]*parseInt(t);
+const label=k=>k.replace(/USDT$/,'');
 
-let syms=[...DEF], cur='BTCUSDT', tf='1m', alerts=[], log=[], soundOn=false, actx=null, pick=null;
-try{const j=JSON.parse(localStorage.getItem(KEY)||'{}');if(Array.isArray(j.syms)&&j.syms.length)syms=j.syms;alerts=j.alerts||[];log=j.log||[];if(syms.includes(j.cur))cur=j.cur;if(TFS.includes(j.tf))tf=j.tf}catch(e){}
-const S={};const mk=k=>S[k]||(S[k]={k,price:0,chg:0,pct:0,candles:[]});syms.forEach(mk);
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({syms,alerts,log:log.slice(0,30),cur,tf}))}catch(e){}};
-
-// ---- data ----
-async function loadCandles(k){
-  const r=await fetch(`${REST}/klines?symbol=${k}&interval=${tf}&limit=${KEEP}`);
-  if(!r.ok)throw new Error(r.status);
-  const a=await r.json(),u=ms(tf);
-  S[k].candles=a.map(c=>({t:Math.floor(c[0]/u),o:+c[1],h:+c[2],l:+c[3],c:+c[4]}));
-  if(!S[k].price)S[k].price=S[k].candles.at(-1).c;
-}
-let rl;
-async function reload(){
-  clearTimeout(rl);
-  try{await loadCandles(cur);quote();draw()}catch(e){const why=e instanceof TypeError?'인터넷 접속이 막힌 곳에서 열렸어요 (파일 미리보기, 앱 안 미리보기 등). 사파리에서 주소로 열어 주세요.':`바이낸스 응답 오류 ${e.message}. 잠시 후 다시 시도해요.`;$('stat').textContent='차트를 불러오지 못했어요: '+why;rl=setTimeout(reload,5000)}
-}
-function onTick(k,price,ts,chg,pct){
-  const s=S[k];if(!s)return;const prev=s.price;s.price=price;s.chg=chg;s.pct=pct;
-  if(k===cur&&s.candles.length){
-    const b=Math.floor(ts/ms(tf)),l=s.candles.at(-1);
-    if(b>l.t){s.candles.push({t:b,o:price,h:price,l:price,c:price});if(s.candles.length>KEEP)s.candles.shift()}
-    else{l.c=price;l.h=Math.max(l.h,price);l.l=Math.min(l.l,price)}
-  }
-  if(prev)for(const a of alerts)if(!a.done&&a.sym===k&&((a.dir==='up'&&prev<a.price&&price>=a.price)||(a.dir==='down'&&prev>a.price&&price<=a.price)))fire(a);
-}
-let ws,wsTimer,last=0;
-function connect(){
-  clearTimeout(wsTimer);
-  if(ws){ws.onclose=null;try{ws.close()}catch(e){}}
-  ws=new WebSocket(WSU+syms.map(k=>k.toLowerCase()+'@ticker').join('/'));
-  ws.onopen=status;
-  ws.onmessage=e=>{try{const d=JSON.parse(e.data).data;if(d&&d.e==='24hrTicker'){last=Date.now();onTick(d.s,+d.c,d.E,+d.p,+d.P)}}catch(err){}};
-  ws.onclose=()=>{status();wsTimer=setTimeout(connect,3000)};
-  ws.onerror=()=>{try{ws.close()}catch(e){}};
-}
-function status(){
-  const ok=ws&&ws.readyState===1&&Date.now()-last<15000;
-  $('stat').innerHTML=ok?'<b>●</b> 바이낸스 선물(USDT 무기한) 실시간 연결됨':'바이낸스 연결 중…';
-}
-setInterval(status,3000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!ws||ws.readyState>1)connect();reload()}});
-async function prices(){
-  try{const r=await fetch(`${REST}/ticker/24hr`);const a=await r.json();for(const t of a)if(S[t.symbol]){const s=S[t.symbol];s.price=+t.lastPrice;s.chg=+t.priceChange;s.pct=+t.priceChangePercent}quote()}catch(e){}
-}
-
-// ---- ui ----
-function drawTabs(){
-  $('tabs').innerHTML=syms.map(k=>`<button type="button" data-k="${esc(k)}" aria-pressed="${k===cur}">${esc(k.replace(/USDT$/,''))}</button>`).join('');
-  $('tf').innerHTML=TFS.map(m=>`<button type="button" data-m="${m}" aria-pressed="${m===tf}">${m}</button>`).join('')+`<button type="button" id="rm" style="margin-left:auto">이 종목 빼기</button>`;
-}
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=b.dataset.k;pick=null;save();drawTabs();quote();draw();reload()});
-$('tf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.id==='rm'){if(syms.length<2)return;syms=syms.filter(k=>k!==cur);cur=syms[0];save();drawTabs();reload();connect();return}
-  tf=b.dataset.m;save();drawTabs();reload()});
-$('addf').addEventListener('submit',async e=>{e.preventDefault();let k=$('addsym').value.trim().toUpperCase().replace(/\.P$/,'').replace(/[^A-Z0-9]/g,'');
-  if(!k)return;if(!k.endsWith('USDT'))k+='USDT';
-  if(syms.includes(k)){cur=k}else{
-    try{const r=await fetch(`${REST}/ticker/price?symbol=${k}`);if(!r.ok)throw 0;const j=await r.json();mk(k).price=+j.price;syms.push(k);cur=k;connect()}
-    catch(err){$('addsym').value='';$('addsym').placeholder=`${k}는 바이낸스 선물에 없어요`;return}}
-  $('addsym').value='';save();drawTabs();reload()});
-
-function quote(){
-  const s=S[cur];$('name').textContent=`${cur}.P · 바이낸스 선물`;
-  if(!s.price)return;
-  $('price').textContent=fmt(s.price);
-  $('chg').textContent=`${s.chg>=0?'+':''}${fmt(Math.abs(s.chg)).replace(/^/,s.chg<0?'−':'')} ${s.pct>=0?'+':''}${s.pct.toFixed(2)}%`;
-  $('chg').style.color=s.chg>=0?UP:DN;
-}
-$('quick').innerHTML=[-5,-2,-1,1,2,5].map(x=>`<button class="btn" type="button" data-x="${x}">${x>0?'+':''}${x}%</button>`).join('');
-$('quick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!S[cur].price)return;const p=roundP(S[cur].price*(1+b.dataset.x/100));$('target').value=fmt(p);pick=p;draw()});
+// ---- state ----
+let syms=[...DEF],cur='BTCUSDT',tf='15m',alerts=[],log=[],soundOn=false,actx=null,pick=null,panelOpen=innerWidth>820;
+try{const j=JSON.parse(localStorage.getItem(KEY)||'{}');
+  if(Array.isArray(j.syms)&&j.syms.length)syms=[...new Set(j.syms.map(k=>/USDT$/.test(k)?k:k+'USDT'))];
+  alerts=(j.alerts||[]).map(a=>({...a,sym:/USDT$/.test(a.sym)?a.sym:a.sym+'USDT'}));log=j.log||[];
+  if(syms.includes(j.cur))cur=j.cur;if(TFS.includes(j.tf))tf=j.tf;if(typeof j.panel==='boolean')panelOpen=j.panel}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({syms,alerts,log:log.slice(0,30),cur,tf,panel:panelOpen}))}catch(e){}};
+const P={};const mk=k=>P[k]||(P[k]={price:0,chg:0,pct:0});syms.forEach(mk);
 
 // ---- chart ----
-const cv=$('cv'),cx=cv.getContext('2d');let W=0,H=0,geo=null;
-function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);draw()}
-const ro=new ResizeObserver(size);ro.observe(cv);
-function draw(){
-  const s=S[cur],cs=s.candles;if(!W||!cs.length)return;
-  const ax=Math.min(90,W*.24),pw=W-ax,top=14,ph=H-28;
-  let mx=-Infinity,mn=Infinity;for(const c of cs){mx=Math.max(mx,c.h);mn=Math.min(mn,c.l)}
-  const marks=alerts.filter(a=>a.sym===cur&&!a.done).map(a=>a.price);if(pick)marks.push(pick);
-  for(const m of marks)if(m<mx*1.15&&m>mn*.85){mx=Math.max(mx,m);mn=Math.min(mn,m)}
-  const pad=(mx-mn)*.08||mx*.01;mx+=pad;mn-=pad;
-  const y=p=>top+(mx-p)/(mx-mn)*ph;geo={mx,mn,top,ph};
-  cx.clearRect(0,0,W,H);cx.font='12px "IBM Plex Sans KR",sans-serif';cx.textBaseline='middle';cx.lineWidth=1;
-  cx.strokeStyle='#252c36';cx.fillStyle='#8d96a0';
-  for(let i=0;i<=5;i++){const p=mn+(mx-mn)*i/5,yy=Math.round(y(p))+.5;cx.beginPath();cx.moveTo(0,yy);cx.lineTo(pw,yy);cx.stroke();cx.fillText(fmt(p),pw+6,yy)}
-  const n=cs.length,cw=pw/n,bw=Math.max(1,cw*.66);
-  cs.forEach((c,i)=>{const xx=i*cw+cw/2,up=c.c>=c.o;cx.strokeStyle=cx.fillStyle=up?UP:DN;
-    cx.beginPath();cx.moveTo(Math.round(xx)+.5,y(c.h));cx.lineTo(Math.round(xx)+.5,y(c.l));cx.stroke();
-    const a=y(Math.max(c.o,c.c)),b=y(Math.min(c.o,c.c));cx.fillRect(xx-bw/2,a,bw,Math.max(1,b-a))});
-  const tag=(p,col,dash)=>{const yy=Math.round(Math.min(Math.max(y(p),top),top+ph))+.5;cx.save();cx.strokeStyle=col;cx.setLineDash(dash);cx.beginPath();cx.moveTo(0,yy);cx.lineTo(pw,yy);cx.stroke();cx.restore();
-    cx.fillStyle=col;cx.fillRect(pw,yy-10,ax,20);cx.fillStyle='#fff';cx.fillText(fmt(p),pw+6,yy)};
-  for(const a of alerts)if(a.sym===cur&&!a.done)tag(a.price,'#f08c00',[6,4]);
-  if(pick)tag(pick,'#6b7480',[2,3]);
-  const l=cs.at(-1);tag(s.price||l.c,l.c>=l.o?UP:DN,[1,3]);
+const chart=LW.createChart($('chart'),{
+  autoSize:true,
+  layout:{background:{type:'solid',color:'#0e1117'},textColor:'#8d96a0',fontSize:12},
+  grid:{vertLines:{color:'#1a2029'},horzLines:{color:'#1a2029'}},
+  crosshair:{mode:LW.CrosshairMode.Normal,vertLine:{color:'#6b7480',labelBackgroundColor:'#2a313c'},horzLine:{color:'#6b7480',labelBackgroundColor:'#2a313c'}},
+  rightPriceScale:{borderColor:'#252c36',scaleMargins:{top:.12,bottom:.2}},
+  timeScale:{borderColor:'#252c36',timeVisible:true,secondsVisible:false,rightOffset:6},
+  trackingMode:{exitMode:LW.TrackingModeExitMode.OnTouchEnd},
+  handleScale:{pinch:true,mouseWheel:true,axisPressedMouseMove:true},
+  handleScroll:{horzTouchDrag:true,vertTouchDrag:false,pressedMouseMove:true,mouseWheel:true}
+});
+const candles=chart.addCandlestickSeries({upColor:UP,downColor:DN,borderVisible:false,wickUpColor:UP,wickDownColor:DN,priceFormat:{type:'custom',formatter:fmt,minMove:1e-6}});
+const vol=chart.addHistogramSeries({priceScaleId:'vol',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
+chart.priceScale('vol').applyOptions({scaleMargins:{top:.85,bottom:0}});
+let bars=[],lines=[],pickLine=null;
+
+function legend(b){
+  $('lsym').textContent=label(cur)+'USDT.P';
+  const p=P[cur];
+  if(p.price){$('lpx').textContent=fmt(p.price);$('lpx').style.color=p.chg>=0?UP:DN;
+    $('lchg').textContent=`${p.chg>=0?'+':'−'}${fmt(Math.abs(p.chg))}  ${p.pct>=0?'+':''}${p.pct.toFixed(2)}%`;$('lchg').style.color=p.chg>=0?UP:DN}
+  b=b||bars.at(-1);
+  $('lohlc').innerHTML=b?`시 <b>${fmt(b.open)}</b> 고 <b>${fmt(b.high)}</b> 저 <b>${fmt(b.low)}</b> 종 <b>${fmt(b.close)}</b>`:'';
 }
-cv.addEventListener('pointerdown',e=>{if(!geo)return;const r=cv.getBoundingClientRect(),yy=e.clientY-r.top;
-  const p=roundP(geo.mx-(yy-geo.top)/geo.ph*(geo.mx-geo.mn));if(p<=0)return;pick=p;$('target').value=fmt(p);draw()});
-setInterval(()=>{quote();draw()},500);
+chart.subscribeCrosshairMove(p=>{const d=p.time&&p.seriesData.get(candles);legend(d||null)});
+chart.subscribeClick(p=>{
+  if(!p.point)return;const pr=candles.coordinateToPrice(p.point.y);if(!(pr>0))return;
+  pick=roundP(pr);$('picktxt').textContent=fmt(pick);$('pickbar').classList.add('on');$('target').value=fmt(pick);drawLines();
+});
+$('pickno').addEventListener('click',()=>{pick=null;$('pickbar').classList.remove('on');drawLines()});
+$('pickgo').addEventListener('click',()=>{if(pick)addAlert(pick);pick=null;$('pickbar').classList.remove('on')});
+
+function drawLines(){
+  lines.forEach(l=>candles.removePriceLine(l));lines=[];
+  for(const a of alerts)if(!a.done&&a.sym===cur)lines.push(candles.createPriceLine({price:a.price,color:ACC,lineWidth:1,lineStyle:LW.LineStyle.Dashed,axisLabelVisible:true,title:'알림'}));
+  if(pick)lines.push(candles.createPriceLine({price:pick,color:'#9aa4b0',lineWidth:1,lineStyle:LW.LineStyle.Dotted,axisLabelVisible:true,title:''}));
+}
+
+// ---- data ----
+let loadId=0;
+async function loadBars(){
+  const id=++loadId;
+  try{
+    const r=await fetch(`${REST}/klines?symbol=${cur}&interval=${tf}&limit=1000`);
+    if(!r.ok)throw new Error(r.status);
+    const a=await r.json();if(id!==loadId)return;
+    bars=a.map(c=>({time:c[0]/1000+KST,open:+c[1],high:+c[2],low:+c[3],close:+c[4],v:+c[5]}));
+    candles.setData(bars);
+    vol.setData(bars.map(b=>({time:b.time,value:b.v,color:b.close>=b.open?'#26a69a55':'#ef535055'})));
+    chart.timeScale().setVisibleLogicalRange({from:bars.length-120,to:bars.length+6});
+    if(!P[cur].price)P[cur].price=bars.at(-1).close;
+    drawLines();legend();
+  }catch(e){
+    $('stat').className='';$('stat').textContent=e instanceof TypeError?'인터넷 접속이 막혔어요. 사파리에서 주소로 열어 주세요.':`불러오기 실패 (${e.message})`;
+    setTimeout(()=>id===loadId&&loadBars(),5000);
+  }
+}
+async function prices(){
+  try{const a=await(await fetch(`${REST}/ticker/24hr`)).json();for(const t of a)if(P[t.symbol])Object.assign(P[t.symbol],{price:+t.lastPrice,chg:+t.priceChange,pct:+t.priceChangePercent});legend()}catch(e){}
+}
+
+// ticker for all symbols (alerts)
+let tws,tT,lastT=0;
+function connectT(){
+  clearTimeout(tT);if(tws){tws.onclose=null;try{tws.close()}catch(e){}}
+  tws=new WebSocket(`${WSB}/stream?streams=`+syms.map(k=>k.toLowerCase()+'@ticker').join('/'));
+  tws.onmessage=e=>{try{const d=JSON.parse(e.data).data;if(d&&d.e==='24hrTicker'){lastT=Date.now();tick(d.s,+d.c,+d.p,+d.P)}}catch(err){}};
+  tws.onclose=()=>{tT=setTimeout(connectT,3000)};tws.onerror=()=>{try{tws.close()}catch(e){}};
+}
+function tick(k,price,chg,pct){
+  const p=P[k];if(!p)return;const prev=p.price;Object.assign(p,{price,chg,pct});
+  if(prev)for(const a of alerts)if(!a.done&&a.sym===k&&((a.dir==='up'&&prev<a.price&&price>=a.price)||(a.dir==='down'&&prev>a.price&&price<=a.price)))fire(a);
+  if(k===cur)legend();
+}
+// kline for current chart
+let kws,kT;
+function connectK(){
+  clearTimeout(kT);if(kws){kws.onclose=null;try{kws.close()}catch(e){}}
+  const s=cur,t=tf;
+  kws=new WebSocket(`${WSB}/ws/${s.toLowerCase()}@kline_${t}`);
+  kws.onmessage=e=>{try{const k=JSON.parse(e.data).k;if(!k||s!==cur||t!==tf||!bars.length)return;
+    const b={time:k.t/1000+KST,open:+k.o,high:+k.h,low:+k.l,close:+k.c,v:+k.v};
+    if(b.time<bars.at(-1).time)return;
+    if(b.time===bars.at(-1).time)bars[bars.length-1]=b;else bars.push(b);
+    candles.update(b);vol.update({time:b.time,value:b.v,color:b.close>=b.open?'#26a69a55':'#ef535055'});
+    const p=P[cur];if(!p.price)p.price=b.close;legend()}catch(err){}};
+  kws.onclose=()=>{kT=setTimeout(connectK,3000)};kws.onerror=()=>{try{kws.close()}catch(e){}};
+}
+setInterval(()=>{const ok=tws&&tws.readyState===1&&Date.now()-lastT<15000;$('stat').className=ok?'ok':'';$('stat').textContent=ok?'바이낸스 실시간':'연결 중…'},2000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){connectT();connectK();prices();loadBars()}});
+
+// ---- ui ----
+function drawTop(){
+  $('tabs').innerHTML=syms.map(k=>`<button type="button" data-k="${esc(k)}" aria-pressed="${k===cur}">${esc(label(k))}</button>`).join('');
+  $('tf').innerHTML=TFS.map(m=>`<button type="button" data-m="${m}" aria-pressed="${m===tf}">${m}</button>`).join('');
+  $('panel').hidden=!panelOpen;$('panelbtn').setAttribute('aria-expanded',panelOpen);$('panelbtn').classList.toggle('on',panelOpen);
+}
+function switchTo(k){cur=k;pick=null;$('pickbar').classList.remove('on');bars=[];save();drawTop();legend();loadBars();connectK();
+  $('tabs').querySelector('[aria-pressed=true]')?.scrollIntoView({inline:'nearest',block:'nearest'})}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.k!==cur)switchTo(b.dataset.k)});
+$('tf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tf=b.dataset.m;save();drawTop();loadBars();connectK()});
+$('panelbtn').addEventListener('click',()=>{panelOpen=!panelOpen;save();drawTop()});
+$('quick').innerHTML=[-5,-2,-1,1,2,5].map(x=>`<button class="btn" type="button" data-x="${x}">${x>0?'+':''}${x}%</button>`).join('');
+$('quick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!P[cur].price)return;pick=roundP(P[cur].price*(1+b.dataset.x/100));$('target').value=fmt(pick);drawLines()});
+
+$('addf').addEventListener('submit',async e=>{e.preventDefault();let k=$('addsym').value.trim().toUpperCase().replace(/\.P$/,'').replace(/[^A-Z0-9]/g,'');
+  if(!k)return;if(!k.endsWith('USDT'))k+='USDT';$('addsym').value='';
+  if(syms.includes(k))return switchTo(k);
+  try{const r=await fetch(`${REST}/ticker/price?symbol=${k}`);if(!r.ok)throw 0;mk(k).price=+(await r.json()).price;syms.push(k);connectT();prices();switchTo(k)}
+  catch(err){$('addsym').placeholder=`${label(k)}는 바이낸스 선물에 없어요`}});
+$('rm').addEventListener('click',()=>{if(syms.length<2)return;syms=syms.filter(k=>k!==cur);connectT();switchTo(syms[0])});
 
 // ---- alerts ----
+function addAlert(p){unlock();const c=P[cur].price;if(!(p>0)||!c)return;
+  alerts.push({id:Date.now(),sym:cur,price:p,dir:p>=c?'up':'down'});$('target').value='';pick=null;save();renderLists();drawLines()}
 function renderLists(){
   const act=alerts.filter(a=>!a.done);
-  $('alerts').innerHTML=act.length?act.map(a=>`<li><span class="dot"></span><span class="txt"><b>${esc(a.sym)} ${fmt(a.price)}</b><small>${a.dir==='up'?'이 가격 이상으로 오르면':'이 가격 이하로 내리면'} 알림</small></span><button class="del" type="button" data-id="${a.id}" aria-label="알림 삭제">삭제</button></li>`).join(''):'<li><p class="empty">아직 알림이 없어요.</p></li>';
-  $('log').innerHTML=log.length?log.slice(0,15).map(l=>`<li class="done"><span class="dot"></span><span class="txt"><b>${esc(l.n)} ${fmt(l.price)} 도달</b><small>${esc(l.time)}</small></span></li>`).join(''):'<li><p class="empty">아직 울린 알림이 없어요.</p></li>';
+  $('alerts').innerHTML=act.length?act.map(a=>`<li><span class="dot"></span><span class="txt"><b>${esc(label(a.sym))} ${fmt(a.price)}</b><small>${a.dir==='up'?'이상으로 오르면':'이하로 내리면'} 알림</small></span><button class="del" type="button" data-id="${a.id}" aria-label="알림 삭제">삭제</button></li>`).join(''):'<li><p class="empty">아직 알림이 없어요.</p></li>';
+  $('log').innerHTML=log.length?log.slice(0,15).map(l=>`<li class="done"><span class="dot"></span><span class="txt"><b>${esc(label(l.n))} ${fmt(l.price)} 도달</b><small>${esc(l.time)}</small></span></li>`).join(''):'<li><p class="empty">아직 울린 알림이 없어요.</p></li>';
 }
-$('alerts').addEventListener('click',e=>{const b=e.target.closest('.del');if(!b)return;alerts=alerts.filter(a=>a.id!=b.dataset.id);save();renderLists();draw()});
-$('f').addEventListener('submit',e=>{e.preventDefault();unlock();const p=num($('target').value),s=S[cur];
-  if(!(p>0)||!s.price){$('target').focus();return}
-  alerts.push({id:Date.now(),sym:cur,price:p,dir:p>=s.price?'up':'down'});$('target').value='';pick=null;save();renderLists();draw()});
+$('alerts').addEventListener('click',e=>{const b=e.target.closest('.del');if(!b)return;alerts=alerts.filter(a=>a.id!=b.dataset.id);save();renderLists();drawLines()});
+$('f').addEventListener('submit',e=>{e.preventDefault();addAlert(num($('target').value))});
 
 function unlock(){try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}}
-$('snd').addEventListener('click',()=>{soundOn=!soundOn;$('snd').setAttribute('aria-pressed',soundOn);$('snd').textContent=soundOn?'알림 소리 켜짐':'알림 소리 켜기';
+$('snd').addEventListener('click',()=>{soundOn=!soundOn;$('snd').setAttribute('aria-pressed',soundOn);$('snd').textContent=soundOn?'소리 켜짐':'소리 꺼짐';$('snd').classList.toggle('on',soundOn);
   if(soundOn){unlock();beep(1);try{if('Notification'in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}}});
 function beep(k=3){if(!soundOn||!actx)return;try{for(let i=0;i<k;i++){const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime+i*.28;
   o.frequency.value=i%2?660:880;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.22);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.24)}}catch(e){}}
 let tt;function toast(m){$('tmsg').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),15000)}
 $('tok').addEventListener('click',()=>$('toast').classList.remove('on'));
 function fire(a){a.done=true;log.unshift({n:a.sym,price:a.price,time:new Date().toLocaleString('ko-KR')});save();
-  const m=`${a.sym} ${fmt(a.price)} 도달했어요`;toast(m);beep(6);
+  const m=`${label(a.sym)} ${fmt(a.price)} 도달!`;toast(m);beep(6);
   try{navigator.vibrate&&navigator.vibrate([300,120,300])}catch(e){}
   try{if('Notification'in window&&Notification.permission==='granted')new Notification('목표가 도달',{body:m})}catch(e){}
-  renderLists()}
+  renderLists();if(a.sym===cur)drawLines()}
 
 // ---- start ----
-drawTabs();renderLists();prices();reload();connect();
+drawTop();renderLists();legend();prices();loadBars();connectT();connectK();
 }
 </script>
-
 </body>
 </html>
