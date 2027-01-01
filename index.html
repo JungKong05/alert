@@ -409,5 +409,22 @@ drawTop();layout();renderLists();legend();prices();usQuotes().then(()=>{if(isUS(
 }
 </script>
 
+<script>
+// 새 버전 자동 확인: 올라온 파일의 VER가 다르면 새로고침
+{
+const VER='20270102-4';
+async function checkVer(){
+  try{
+    const t=await(await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();
+    const m=t.match(/const VER='([^']+)'/);if(!m||m[1]===VER)return;
+    const k='pa-reload-'+m[1];if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');
+    location.replace(location.pathname+'?v='+m[1]);
+  }catch(e){}
+}
+checkVer();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVer()});
+setInterval(()=>{if(!document.hidden)checkVer()},5*60*1000);
+}
+</script>
 </body>
 </html>
